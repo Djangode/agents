@@ -1,6 +1,6 @@
 ---
 title: "Sjothr Plugin"
-description: "Startup fundraising on Base: invest in raises with USDC, ETH or tokenized stocks, vote on tranches, manage stock and credit-line loans, back cover portfolios and trade startup tokens, via Sjothr's HTTP agent API → send_calls on Base."
+description: "Startup fundraising on Base: invest in raises with USDC or tokenized stocks, vote on tranches, manage loans against stocks, back cover portfolios and trade startup tokens, via Sjothr's HTTP agent API → send_calls on Base."
 tags: [fundraising, tokenized-stocks, lending, insurance, marketplace]
 name: sjothr
 version: 0.1.0
@@ -22,22 +22,25 @@ risk: [irreversible, liquidation, low-liquidity]
 
 ## Overview
 
-Sjothr runs startup fundraising on Base (8453). Backers invest in a raise with USDC, ETH or tokenized stocks; the capital is released to the founder in tranches that backers vote on, and a raise that misses its goal refunds its backers. Backers can also pay with a stock loan or a credit line. Guarantors back cover portfolios whose claims are settled by the Sjothr tribunal, and startup tokens trade on the Sjothr Market. This plugin reads state and gets **unsigned calldata** from Sjothr's public agent API with `web_request`, then submits it with `send_calls`.
+Sjothr runs startup fundraising on Base (8453). Backers invest in a raise with USDC or tokenized stocks; the capital is released to the founder in tranches that backers vote on, and a raise that misses its goal refunds its backers. Backers can also keep a stock as collateral and invest the USDC borrowed against it. Guarantors back cover portfolios whose claims are settled by the Sjothr tribunal, and startup tokens trade on the Sjothr Market. This plugin reads state and gets **unsigned calldata** from Sjothr's public agent API with `web_request`, then submits it with `send_calls`.
 
 ## Surface Routing
 
-| Capability | Path | Surface notes |
-| ---------- | ---- | ------------- |
-| Rules and tool catalogue | `web_request` GET `https://sjothr.xyz/api/agents` | Works everywhere. Read before any write. |
-| Reads (raises, positions, portfolios, tribunal, market) | `web_request` POST `https://sjothr.xyz/api/agents/<tool>` | Works everywhere. |
-| Writes (invest, vote, loans, cover, market, founder actions) | `web_request` POST `https://sjothr.xyz/api/agents/<tool>` → `send_calls` | Works everywhere; no shell needed. |
+| Capability | Harness with an HTTP tool (Claude Code, Codex, Cursor) | Chat-only surface (Claude.ai, ChatGPT) |
+| ---------- | ------------------------------------------------------ | -------------------------------------- |
+| Rules and tool catalogue (read before any write) | GET `https://sjothr.xyz/api/agents` | `web_request` GET if `sjothr.xyz` is allowlisted; otherwise the user pastes the same URL |
+| Reads (raises, positions, portfolios, tribunal, market) | POST `https://sjothr.xyz/api/agents/<tool>` | `web_request` POST if allowlisted; otherwise the user pastes the GET URL |
+| Writes (invest, vote, stock loans, market, founder actions) | POST `https://sjothr.xyz/api/agents/<tool>` → `send_calls` | `web_request` POST if allowlisted; otherwise the user pastes the GET URL; then `send_calls` |
+| Cover actions (`sjothr_risk_prepare`) | POST `https://sjothr.xyz/api/agents/sjothr_risk_prepare` → `send_calls` | `web_request` POST if allowlisted; otherwise **stop**: this tool can carry a signature and answers only to POST. Tell the user to use a harness with HTTP tools or `https://sjothr.xyz/credit-risk` |
+
+On a chat-only surface, use `web_request` when `sjothr.xyz` is allowlisted. When it is not, use the GET user-paste fallback of [custom-plugins.md](../references/custom-plugins.md): build the full URL `https://sjothr.xyz/api/agents/<tool>?<argument>=<value>` with every argument URL-encoded, ask the user to paste it into the chat, then read the same JSON response.
 
 ## Endpoints
 
 - `GET https://sjothr.xyz/api/agents` — the catalogue: `rules` (what to do and never do before acting), `network` (Base, chain 8453), `contracts`, and `tools[]`, each with `name`, `description` and `inputSchema`. The tool list is the source of truth; do not call a tool it does not list.
-- `POST https://sjothr.xyz/api/agents/<tool>` — body: the tool's arguments as JSON (amounts as text in token units, e.g. `"25.5"` USDC). Response: `{ "ok": true, "result": … }` or `{ "ok": false, "error": "…" }`. A `_prepare` tool checks the action against the contract for the given `wallet` and returns `result.transactions[]` (`step`, `description`, `from`, `to`, `data`, `value`) and a ready `result.sendCalls` payload (`chainId`, `from`, `calls[]` of `{ to, data, value }`).
+- `POST https://sjothr.xyz/api/agents/<tool>` — body: the tool's arguments as JSON (amounts as text in token units, e.g. `"25.5"` USDC). Every tool except `sjothr_risk_prepare` also answers `GET` with the same arguments as query parameters. Response: `{ "ok": true, "result": … }` or `{ "ok": false, "error": "…" }`. A `_prepare` tool checks the action against the contract for the given `wallet` and returns `result.transactions[]` (`step`, `description`, `from`, `to`, `data`, `value`) and a ready `result.sendCalls` payload (`chainId`, `from`, `calls[]` of `{ to, data, value }`).
 
-Main tools: `sjothr_campaigns`, `sjothr_campaign`, `sjothr_rules`, `sjothr_prepare` (invest), `sjothr_backer` / `sjothr_backer_prepare` (votes, refunds, redemptions), `sjothr_founder` / `sjothr_founder_prepare`, `sjothr_stock_loans` / `sjothr_stock_loan_prepare`, `sjothr_credit_loans` / `sjothr_credit_loan_prepare`, `sjothr_risk_portfolios`, `sjothr_risk_portfolio`, `sjothr_risk_positions`, `sjothr_risk_prepare`, `sjothr_tribunal`, `sjothr_code`, `sjothr_market` / `sjothr_market_prepare`, `search`, `fetch`.
+Main tools: `sjothr_campaigns`, `sjothr_campaign`, `sjothr_rules`, `sjothr_prepare` (invest), `sjothr_backer` / `sjothr_backer_prepare` (votes, refunds, redemptions), `sjothr_founder` / `sjothr_founder_prepare`, `sjothr_stock_loans` / `sjothr_stock_loan_prepare`, `sjothr_risk_portfolios`, `sjothr_risk_portfolio`, `sjothr_risk_positions`, `sjothr_risk_prepare`, `sjothr_tribunal`, `sjothr_code`, `sjothr_market` / `sjothr_market_prepare`, `search`, `fetch`.
 
 ## Orchestration
 

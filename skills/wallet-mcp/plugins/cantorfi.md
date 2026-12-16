@@ -26,16 +26,18 @@ CantorFi is the protocol applications build on, on Base (8453). Any application 
 
 ## Surface Routing
 
-| Capability | Path | Surface notes |
-| ---------- | ---- | ------------- |
-| Rules and tool catalogue | `web_request` GET `https://www.cantorfi.xyz/api/agents` | Works everywhere. Read before any write. |
-| Reads (applications, vaults, positions, contracts) | `web_request` POST `https://www.cantorfi.xyz/api/agents/<tool>` | Works everywhere. |
-| Writes (registration, application settings, vaults, lending, swap) | `web_request` POST `https://www.cantorfi.xyz/api/agents/<tool>` → `send_calls` | Works everywhere; no shell needed. |
+| Capability | Harness with an HTTP tool (Claude Code, Codex, Cursor) | Chat-only surface (Claude.ai, ChatGPT) |
+| ---------- | ------------------------------------------------------ | -------------------------------------- |
+| Rules and tool catalogue (read before any write) | GET `https://www.cantorfi.xyz/api/agents` | `web_request` GET if `www.cantorfi.xyz` is allowlisted; otherwise the user pastes the same URL |
+| Reads (applications, vaults, positions, contracts) | POST `https://www.cantorfi.xyz/api/agents/<tool>` | `web_request` POST if allowlisted; otherwise the user pastes the GET URL |
+| Writes (registration, application settings, vaults, lending, swap) | POST `https://www.cantorfi.xyz/api/agents/<tool>` → `send_calls` | `web_request` POST if allowlisted; otherwise the user pastes the GET URL; then `send_calls` |
+
+On a chat-only surface, use `web_request` when `www.cantorfi.xyz` is allowlisted. When it is not, use the GET user-paste fallback of [custom-plugins.md](../references/custom-plugins.md): build the full URL `https://www.cantorfi.xyz/api/agents/<tool>?<argument>=<value>` with every argument URL-encoded, ask the user to paste it into the chat, then read the same JSON response.
 
 ## Endpoints
 
 - `GET https://www.cantorfi.xyz/api/agents` — the catalogue: `rules` (what to do and never do before acting), `network`, `contracts`, and `tools[]`, each with `name`, `description` and `inputSchema`. The tool list is the source of truth; do not call a tool it does not list.
-- `POST https://www.cantorfi.xyz/api/agents/<tool>` — body: the tool's arguments as JSON (amounts as text in token units, e.g. `"25.5"` USDC). Response: `{ "ok": true, "result": … }` or `{ "ok": false, "error": "…" }`. A prepare tool checks the action for the given `wallet` and returns `result.transactions[]` (`step`, `description`, `from`, `to`, `data`, `value`) and a ready `result.sendCalls` payload (`chainId`, `from`, `calls[]` of `{ to, data, value }`).
+- `POST https://www.cantorfi.xyz/api/agents/<tool>` — body: the tool's arguments as JSON (amounts as text in token units, e.g. `"25.5"` USDC). Every tool also answers `GET` with the same arguments as query parameters. Response: `{ "ok": true, "result": … }` or `{ "ok": false, "error": "…" }`. A prepare tool checks the action for the given `wallet` and returns `result.transactions[]` (`step`, `description`, `from`, `to`, `data`, `value`) and a ready `result.sendCalls` payload (`chainId`, `from`, `calls[]` of `{ to, data, value }`).
 
 ## Orchestration
 
